@@ -10,19 +10,19 @@
 (()=>{const c=document.getElementById('game'),g=c.getContext('2d'),overlay=document.getElementById('overlay'),start=document.getElementById('start'),heightEl=document.getElementById('height'),sub=document.getElementById('sub');
 let W,H,S,player,ledges,camera=0,level=0,active=false,keys={},left=false,right=false,jumpPressed=false,canJump=2,wasJump=false;
 function resize(){S=devicePixelRatio||1;W=c.width=innerWidth*S;H=c.height=innerHeight*S;c.style.width=innerWidth+'px';c.style.height=innerHeight+'px'}addEventListener('resize',resize);resize();
-function makeLedge(y){let margin=22*S,w=W*(.48+Math.random()*.3),x=margin+Math.random()*(W-w-margin*2);return{x,y,w,h:18*S}}
+function makeLedge(y){let margin=22*S,w=W*(.48+Math.random()*.3),x=margin+Math.random()*(W-w-margin*2);return{x,y,w,h:18*S,hazard:Math.random()<.24,room:Math.floor(Math.abs(y)/(H*2.2))}}
 function reset(){player={x:W*.48,y:H-120*S,w:28*S,h:42*S,vx:0,vy:0};camera=0;level=0;canJump=2;ledges=[{x:W*.12,y:H-55*S,w:W*.76,h:22*S}];let y=H-190*S;while(y>-H){ledges.push(makeLedge(y));y-=150*S+Math.random()*85*S}active=true;overlay.style.display='none'}
 function gameover(){active=false;overlay.style.display='flex';document.querySelector('#panel h1').textContent='FALL DOWN';document.querySelector('#panel p').innerHTML='到達階層：<b>'+level+'</b><br>もう一度ダンジョンに挑戦しよう！';start.textContent='RETRY'}
 function draw(){let grad=g.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#1c3048');grad.addColorStop(1,'#080f1b');g.fillStyle=grad;g.fillRect(0,0,W,H);
 // dungeon walls and repeating stone blocks
 g.fillStyle='#35475a';g.fillRect(0,0,20*S,H);g.fillRect(W-20*S,0,20*S,H);
 for(let y=-((camera/S)%70)*S;y<H;y+=70*S){g.strokeStyle='#64788a';g.lineWidth=2*S;g.strokeRect(2*S,y,16*S,70*S);g.strokeRect(W-18*S,y,16*S,70*S)}
-ledges.forEach(p=>{let sy=p.y-camera;if(sy>-30*S&&sy<H+30*S){g.fillStyle='#52677b';g.fillRect(p.x,sy,p.w,p.h);g.fillStyle='#9aafbd';g.fillRect(p.x,sy,p.w,5*S);g.strokeStyle='#26394b';g.strokeRect(p.x,sy,p.w,p.h)}});
+// Procedurally varied dungeon rooms: stone bands, ledges and occasional block hazards\nfor(let r=0;r<8;r++){let yy=(r*H*.72-camera%(H*.72));if(yy>-H&&yy<H){g.fillStyle='#25394d';g.fillRect(24*S,yy,W-48*S,5*S);g.fillStyle='#52677b';g.fillRect(24*S,yy+5*S,5*S,22*S);g.fillRect(W-29*S,yy+5*S,5*S,22*S);g.fillStyle='#18283a';g.fillRect(W*.18,yy+12*S,W*.64,3*S)}}\nledges.forEach(p=>{let sy=p.y-camera;if(sy>-30*S&&sy<H+30*S){g.fillStyle='#52677b';g.fillRect(p.x,sy,p.w,p.h);g.fillStyle='#9aafbd';g.fillRect(p.x,sy,p.w,5*S);g.strokeStyle='#26394b';g.strokeRect(p.x,sy,p.w,p.h);if(p.hazard){let bx=p.x+p.w*.55,bw=Math.min(28*S,p.w*.22);g.fillStyle='#b94b48';g.fillRect(bx,sy-22*S,bw,22*S);g.fillStyle='#ff8270';g.beginPath();g.moveTo(bx,sy-22*S);g.lineTo(bx+bw*.5,sy-34*S);g.lineTo(bx+bw,sy-22*S);g.fill()}}});
 let py=player.y-camera;g.fillStyle='#f0b86a';g.fillRect(player.x,py+player.h*.28,player.w,player.h*.72);g.fillStyle='#ffdb9a';g.beginPath();g.arc(player.x+player.w/2,py+player.h*.2,player.w*.43,0,Math.PI*2);g.fill();g.fillStyle='#182b3c';g.fillRect(player.x+player.w*.25,py+player.h*.18,4*S,4*S);g.fillRect(player.x+player.w*.65,py+player.h*.18,4*S,4*S)}
 function tick(){if(active){let oldBottom=player.y+player.h;player.vx=((keys.ArrowLeft||keys.a||left)?-1:0)+((keys.ArrowRight||keys.d||right)?1:0);player.vx*=4.3*S;player.x+=player.vx;player.x=Math.max(22*S,Math.min(W-22*S-player.w,player.x));player.vy+=.38*S;player.y+=player.vy;
 // jump only on fresh press; max two jumps, resets on landing
 if(jumpPressed&&!wasJump&&canJump>0){player.vy=-10.2*S;canJump--;wasJump=true}if(!jumpPressed)wasJump=false;
-if(player.vy>0){for(const p of ledges){if(oldBottom<=p.y&&player.y+player.h>=p.y&&player.x+player.w>p.x&&player.x<p.x+p.w){player.y=p.y-player.h;player.vy=0;canJump=2}}}
+if(player.vy>0){for(const p of ledges){if(oldBottom<=p.y&&player.y+player.h>=p.y&&player.x+player.w>p.x&&player.x<p.x+p.w){if(p.hazard&&player.x+player.w>p.x+p.w*.52&&player.x<p.x+p.w*.8){gameover();break}player.y=p.y-player.h;player.vy=0;canJump=2}}}
 let target=player.y-H*.42;if(target<camera)camera=target;level=Math.max(level,Math.floor(Math.max(0,H-player.y+camera)/(H*.65)));heightEl.textContent='DUNGEON : '+level+' F';sub.textContent='JUMP '+(2-canJump)+' / 2';
 let top=Math.min(...ledges.map(p=>p.y));while(top>camera-H*.6){top-=155*S+Math.random()*90*S;ledges.push(makeLedge(top))}ledges=ledges.filter(p=>p.y<camera+H+100*S);if(player.y-camera>H+40*S)gameover()}
 draw();requestAnimationFrame(tick)}
